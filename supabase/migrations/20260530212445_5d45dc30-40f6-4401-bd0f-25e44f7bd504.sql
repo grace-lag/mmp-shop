@@ -7,10 +7,8 @@ REVOKE SELECT (phone, whatsapp) ON public.annonces FROM PUBLIC;
 REVOKE SELECT (email, tel) ON public.profiles FROM anon;
 REVOKE SELECT (email, tel) ON public.profiles FROM PUBLIC;
 
--- 3. Drop overly permissive realtime broadcast policy.
--- The app uses postgres_changes on public.messages (gated by messages_select_party),
--- not broadcast channels, so removing this closes the leak.
-DROP POLICY IF EXISTS authenticated_can_receive_broadcasts ON realtime.messages;
+-- 3. Realtime broadcast policy is managed by Supabase; the app uses postgres_changes
+-- on public.messages, which is controlled by its public RLS policies.
 
 -- 4. Avatars storage bucket for profile pictures
 INSERT INTO storage.buckets (id, name, public)

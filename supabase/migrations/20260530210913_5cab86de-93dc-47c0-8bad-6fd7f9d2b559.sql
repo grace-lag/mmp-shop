@@ -32,9 +32,4 @@ CREATE POLICY annonces_images_public_read ON storage.objects
 -- the policy above is conservative. To fully prevent listing API, keep bucket public=true
 -- but rely on storage.objects RLS for the list endpoint.
 
--- 5) Realtime: restrict channel subscriptions to authenticated users
-ALTER TABLE IF EXISTS realtime.messages ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS authenticated_can_receive_broadcasts ON realtime.messages;
-CREATE POLICY authenticated_can_receive_broadcasts ON realtime.messages
-  FOR SELECT TO authenticated
-  USING (true);
+-- Realtime postgres_changes is configured on public tables by the publication.

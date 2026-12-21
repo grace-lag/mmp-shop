@@ -39,7 +39,6 @@ CREATE OR REPLACE FUNCTION public.has_role(_user_id UUID, _role app_role)
 RETURNS BOOLEAN LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = _user_id AND role = _role)
 $$;
-
 -- Trigger to auto-create profile + default user role
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -181,12 +180,7 @@ CREATE POLICY annonces_images_public_read ON storage.objects
 -- the policy above is conservative. To fully prevent listing API, keep bucket public=true
 -- but rely on storage.objects RLS for the list endpoint.
 
--- 5) Realtime: restrict channel subscriptions to authenticated users
-ALTER TABLE IF EXISTS realtime.messages ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS authenticated_can_receive_broadcasts ON realtime.messages;
-CREATE POLICY authenticated_can_receive_broadcasts ON realtime.messages
-  FOR SELECT TO authenticated
-  USING (true);
+-- Realtime postgres_changes is configured on public tables by the publication.
 
 
 
@@ -201,10 +195,8 @@ REVOKE SELECT (phone, whatsapp) ON public.annonces FROM PUBLIC;
 REVOKE SELECT (email, tel) ON public.profiles FROM anon;
 REVOKE SELECT (email, tel) ON public.profiles FROM PUBLIC;
 
--- 3. Drop overly permissive realtime broadcast policy.
--- The app uses postgres_changes on public.messages (gated by messages_select_party),
--- not broadcast channels, so removing this closes the leak.
-DROP POLICY IF EXISTS authenticated_can_receive_broadcasts ON realtime.messages;
+-- 3. Realtime broadcast policy is managed by Supabase; the app uses postgres_changes
+-- on public.messages, which is controlled by its public RLS policies.
 
 -- 4. Avatars storage bucket for profile pictures
 INSERT INTO storage.buckets (id, name, public)
@@ -232,13 +224,8 @@ USING (bucket_id = 'avatars' AND auth.uid()::text = (storage.foldername(name))[1
 -- Migration: supabase/migrations/20260530212738_546b9b54-1f3e-4dc9-a47e-0f934c734b5e.sql
 
 
--- Deny all realtime broadcast/presence access. The app only uses postgres_changes
--- on public.messages, which is independently gated by messages_select_party RLS.
-CREATE POLICY "deny_all_realtime_messages"
-ON realtime.messages
-FOR SELECT
-TO authenticated
-USING (false);
+-- Realtime broadcast/presence access is managed in Supabase.
+-- The app uses postgres_changes on public.messages with messages_select_party RLS.
 
 
 
